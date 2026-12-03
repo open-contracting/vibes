@@ -1,0 +1,51 @@
+# Dependabot compiles captcha/requirements.txt with pip-tools on Linux, which adds CUDA packages and drops platform
+# markers. Recompile it like the pip-compile pre-commit hook, keeping Dependabot's versions.
+name: Recompile Dependabot's captcha requirements
+on:
+  pull_request:
+    paths:
+      - captcha/requirements.txt
+jobs:
+  recompile:
+    if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - id: dependabot-metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      # Push as the GitHub App to run the required checks on the new commit. A push with GITHUB_TOKEN triggers no workflows.
+      - id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          # Check out the pull request's branch (not the test merge commit), to push the recompiled file to it.
+          ref: ${{ github.head_ref }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - env:
+          DEPENDENCY_NAMES: ${{ steps.dependabot-metadata.outputs.dependency-names }}
+        shell: bash
+        run: |
+          # Security updates ignore the exclude-newer cooldown. uv keeps the other versions in requirements.txt.
+          args=()
+          for name in ${DEPENDENCY_NAMES//,/ }; do
+            args+=(--exclude-newer-package "$name=false")
+          done
+          # Omit the --exclude-newer-package options from the file's header, to match the pre-commit hook's.
+          command="uv pip compile --directory captcha --universal --torch-backend cpu requirements.in -o requirements.txt"
+          $command --custom-compile-command "$command" "${args[@]}"
+      - shell: bash
+        run: |
+          git add captcha/requirements.txt
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "build(captcha): Recompile requirements.txt with CPU-only torch"
+            git push
+          fi
