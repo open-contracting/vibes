@@ -10,7 +10,7 @@ click==8.4.1
     # via -r requirements.in
 colorama==0.4.6 ; sys_platform == 'win32'
     # via click
-filelock==4.2.9
+filelock==4.3.0
     # via torch
 fsspec==2026.6.0
     # via torch
