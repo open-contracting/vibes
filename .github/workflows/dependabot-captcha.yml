@@ -24,7 +24,7 @@ jobs:
           permission-contents: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          persist-credentials: false
           # Check out the pull request's branch (not the test merge commit), to push the recompiled file to it.
           ref: ${{ github.head_ref }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -41,11 +41,13 @@ jobs:
           command="uv pip compile --directory captcha --universal --torch-backend cpu requirements.in -o requirements.txt"
           $command --custom-compile-command "$command" "${args[@]}"
       - shell: bash
+        env:
+          TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           git add captcha/requirements.txt
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "build(captcha): Recompile requirements.txt with CPU-only torch"
-            git push
+            git push "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY"
           fi
