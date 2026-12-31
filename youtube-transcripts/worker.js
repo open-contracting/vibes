@@ -438,7 +438,8 @@ async function supadataRequest(path, apiKey, retries = 3) {
 async function supadataTranscript(videoId, apiKey) {
   console.log(`[supadata] transcript ${videoId}`);
   // Sequential calls — free tier rate-limits concurrent requests.
-  const transcript = await supadataRequest(`/youtube/transcript?videoId=${videoId}&text=false`, apiKey);
+  // If there is no English transcript, Supadata returns the first available language.
+  const transcript = await supadataRequest(`/youtube/transcript?videoId=${videoId}&lang=en&text=false`, apiKey);
   // Metadata is best-effort; if it fails (e.g. rate limit), we still return the transcript.
   let video = null;
   try {
